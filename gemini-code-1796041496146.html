@@ -1,0 +1,961 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>The Boy Who Cried Wolf — Interactive Story</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,700;9..144,800&family=Lora:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+  <style>
+    html, body, #game-container {
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+    }
+
+    body {
+      touch-action: manipulation;
+      font-family: 'Lora', Georgia, serif;
+      background: #f6efe0;
+      color: #4a3a2a;
+    }
+
+    #game-container {
+      display: flex;
+      flex-direction: column;
+      max-width: 900px;
+      margin: 0 auto;
+      background: linear-gradient(#f9f3e6, #efe3c9);
+      box-shadow: 0 0 30px rgba(74, 58, 42, 0.12);
+    }
+
+    #topbar {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+      padding: 8px 12px;
+      background: rgba(255, 250, 240, 0.6);
+    }
+
+    #scene-label {
+      flex: 1;
+      font-family: 'Fraunces', Georgia, serif;
+      font-weight: 800;
+      font-size: 15px;
+      color: #7a5a3a;
+    }
+
+    button {
+      font-family: 'Lora', Georgia, serif;
+      font-weight: 600;
+      border: 2px solid #8a6a4a;
+      background: #fffaf0;
+      color: #4a3a2a;
+      border-radius: 14px;
+      min-height: 40px;
+      padding: 6px 12px;
+      font-size: 14px;
+      cursor: pointer;
+      transition: transform 0.15s, background 0.2s, box-shadow 0.2s;
+    }
+
+    button:hover:not(:disabled) {
+      background: #f5ebd6;
+    }
+
+    button:active:not(:disabled) {
+      transform: scale(0.96);
+    }
+
+    button:disabled {
+      opacity: 0.35;
+      cursor: default;
+    }
+
+    .icon {
+      font-size: 13px;
+      padding: 4px 9px;
+      min-height: 36px;
+    }
+
+    #stage {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      max-height: 46vh;
+      overflow: hidden;
+      border-top: 3px solid #c9b28f;
+      border-bottom: 3px solid #c9b28f;
+      background: #bce0f5;
+    }
+
+    #bg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      transition: filter 1s ease;
+    }
+
+    #bg .night-elements {
+      opacity: 0;
+      transition: opacity 1s ease;
+    }
+
+    #bg .day-elements {
+      opacity: 1;
+      transition: opacity 1s ease;
+    }
+
+    #bg.night {
+      filter: brightness(0.68) contrast(1.08);
+    }
+
+    #bg.night .night-elements {
+      opacity: 1;
+    }
+
+    #bg.night .day-elements {
+      opacity: 0;
+    }
+
+    #actors {
+      position: absolute;
+      inset: 0;
+    }
+
+    .actor {
+      position: absolute;
+      bottom: 7%;
+      transform: translateX(-50%);
+      transition: left 1.2s ease-in-out, opacity 0.8s;
+      filter: drop-shadow(0 5px 4px rgba(50, 35, 20, 0.3));
+    }
+
+    .actor svg {
+      width: 100%;
+      height: auto;
+      display: block;
+      animation: bob 2.2s ease-in-out infinite;
+    }
+
+    .actor.flip svg {
+      transform: scaleX(-1);
+    }
+
+    .actor.sad svg {
+      filter: grayscale(0.55) brightness(0.92);
+    }
+
+    .actor.ring svg {
+      animation: ring 0.45s ease-in-out infinite;
+      transform-origin: top center;
+    }
+
+    @keyframes bob {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-4%); }
+    }
+
+    .actor.flip svg {
+      animation: bobFlip 2.2s ease-in-out infinite;
+    }
+
+    @keyframes bobFlip {
+      0%, 100% { transform: scaleX(-1) translateY(0); }
+      50% { transform: scaleX(-1) translateY(-4%); }
+    }
+
+    @keyframes ring {
+      0%, 100% { transform: rotate(-12deg); }
+      50% { transform: rotate(12deg); }
+    }
+
+    #fade {
+      position: absolute;
+      inset: 0;
+      background: #f6efe0;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.45s;
+    }
+
+    #fade.on {
+      opacity: 1;
+    }
+
+    #page {
+      flex: 1;
+      overflow-y: auto;
+      padding: 16px 20px;
+    }
+
+    #speaker {
+      font-family: 'Fraunces', Georgia, serif;
+      font-weight: 800;
+      font-size: 20px;
+      color: #a0603a;
+      min-height: 26px;
+    }
+
+    #text {
+      font-size: 18px;
+      line-height: 1.55;
+      margin: 6px 0 14px;
+    }
+
+    #text h1 {
+      font-family: 'Fraunces', Georgia, serif;
+      font-size: 28px;
+      margin: 0 0 8px;
+      color: #6a4a8a;
+    }
+
+    #text em {
+      color: #7a5aa0;
+    }
+
+    #choices {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+
+    #choices button {
+      text-align: left;
+      background: #eef6e8;
+      border-color: #7a9a6a;
+      font-size: 16px;
+      padding: 10px 14px;
+      animation: pop 0.4s ease-out backwards;
+    }
+
+    #choices button:hover {
+      background: #e1eed8;
+    }
+
+    @keyframes pop {
+      from {
+        opacity: 0;
+        transform: translateY(10px);
+      }
+    }
+
+    .box {
+      background: #fffaf0;
+      border: 2px solid #d8c6a6;
+      border-radius: 12px;
+      padding: 10px 14px;
+      margin: 8px 0;
+      font-size: 15px;
+      line-height: 1.5;
+    }
+
+    #nav {
+      display: flex;
+      gap: 10px;
+      padding: 10px 14px;
+      padding-bottom: max(12px, env(safe-area-inset-bottom));
+      border-top: 1px solid #dfd1b8;
+      background: rgba(255, 250, 240, 0.7);
+    }
+
+    #nav button {
+      flex: 1;
+      font-size: 16px;
+    }
+
+    #next-btn {
+      background: #fde7b0;
+    }
+
+    #next-btn:hover:not(:disabled) {
+      background: #fbd988;
+    }
+  </style>
+</head>
+<body>
+  <div id="game-container">
+    <header id="topbar">
+      <div id="scene-label">Title</div>
+      <button id="music-btn" class="icon" title="Background Music">♫ On</button>
+      <button id="sfx-btn" class="icon" title="Sound Effects">🔔 On</button>
+      <button id="voice-btn" class="icon" title="Voice Narration">🗣 On</button>
+      <button id="restart-btn" class="icon" title="Restart Story">↺ Restart</button>
+    </header>
+
+    <section id="stage">
+      <!-- Custom Storybook Hill Background (Day & Night) -->
+      <svg id="bg" viewBox="0 0 900 506" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <linearGradient id="skyDay" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#9ad4f5"/>
+            <stop offset="65%" stop-color="#d8effa"/>
+            <stop offset="100%" stop-color="#f7f2dc"/>
+          </linearGradient>
+          <linearGradient id="skyNight" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#192342"/>
+            <stop offset="70%" stop-color="#2e3f6e"/>
+            <stop offset="100%" stop-color="#485985"/>
+          </linearGradient>
+          <linearGradient id="hillBack" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#9bc472"/>
+            <stop offset="100%" stop-color="#7ba653"/>
+          </linearGradient>
+          <linearGradient id="hillFront" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#84b559"/>
+            <stop offset="100%" stop-color="#5e8c3a"/>
+          </linearGradient>
+        </defs>
+
+        <!-- Sky -->
+        <rect width="900" height="506" fill="url(#skyDay)" class="day-elements"/>
+        <rect width="900" height="506" fill="url(#skyNight)" class="night-elements"/>
+
+        <!-- Day Sun & Clouds -->
+        <g class="day-elements">
+          <circle cx="750" cy="95" r="42" fill="#ffe484" opacity="0.9"/>
+          <circle cx="750" cy="95" r="56" fill="#ffe484" opacity="0.25"/>
+          <g fill="#ffffff" opacity="0.82">
+            <ellipse cx="180" cy="95" rx="55" ry="22"/>
+            <ellipse cx="220" cy="88" rx="42" ry="25"/>
+            <ellipse cx="145" cy="100" rx="35" ry="18"/>
+            <ellipse cx="510" cy="70" rx="48" ry="18"/>
+            <ellipse cx="545" cy="65" rx="35" ry="20"/>
+          </g>
+        </g>
+
+        <!-- Night Moon & Stars -->
+        <g class="night-elements">
+          <circle cx="745" cy="92" r="32" fill="#fdf6d8"/>
+          <circle cx="732" cy="84" r="28" fill="#222f56"/>
+          <g fill="#fffbe6">
+            <circle cx="120" cy="65" r="2.2"/><circle cx="230" cy="110" r="1.8"/>
+            <circle cx="340" cy="50" r="2.5"/><circle cx="460" cy="85" r="1.6"/>
+            <circle cx="590" cy="60" r="2.2"/><circle cx="650" cy="130" r="1.8"/>
+            <circle cx="170" cy="145" r="1.5"/><circle cx="410" cy="135" r="2"/>
+          </g>
+        </g>
+
+        <!-- Distant Village Silhouettes -->
+        <g fill="#c99e74" opacity="0.75">
+          <rect x="85" y="292" width="28" height="24" rx="2"/>
+          <polygon points="81,292 99,276 117,292" fill="#a85c48"/>
+          <rect x="122" y="298" width="22" height="20" rx="2"/>
+          <polygon points="119,298 133,285 147,298" fill="#a85c48"/>
+        </g>
+
+        <!-- Rolling Hills -->
+        <path d="M0,330 Q220,250 470,320 T900,295 L900,506 L0,506 Z" fill="url(#hillBack)"/>
+        <!-- Winding Dirt Path -->
+        <path d="M115,316 Q165,365 250,415 T430,506 L485,506 Q320,415 220,360 T125,316 Z" fill="#dfd0b2" opacity="0.65"/>
+        <!-- Foreground Meadow -->
+        <path d="M0,375 Q320,315 620,365 T900,350 L900,506 L0,506 Z" fill="url(#hillFront)"/>
+
+        <!-- Trees -->
+        <g transform="translate(65, 290)">
+          <rect x="13" y="28" width="6" height="22" fill="#6b4c35"/>
+          <circle cx="16" cy="22" r="18" fill="#5d8c42"/>
+          <circle cx="8" cy="27" r="13" fill="#4f7a36"/>
+          <circle cx="24" cy="27" r="13" fill="#6a9c4d"/>
+        </g>
+        <g transform="translate(815, 285)">
+          <rect x="14" y="30" width="7" height="24" fill="#6b4c35"/>
+          <circle cx="17" cy="22" r="20" fill="#5d8c42"/>
+          <circle cx="26" cy="28" r="14" fill="#4f7a36"/>
+        </g>
+      </svg>
+
+      <div id="actors"></div>
+      <div id="fade"></div>
+    </section>
+
+    <main id="page">
+      <div id="speaker"></div>
+      <div id="text"></div>
+      <div id="choices"></div>
+    </main>
+
+    <footer id="nav">
+      <button id="back-btn">← Back</button>
+      <button id="next-btn">Next →</button>
+    </footer>
+  </div>
+
+  <script>
+    // ===== STORY DATA =====
+    const field = [["boy", 30, 13], ["sheep", 52, 11], ["sheep", 64, 10], ["sheep", 75, 11]];
+    const village = [["boy", 25, 13], ["villager", 55, 13], ["villager", 72, 12, "flip"], ["sheep", 88, 9]];
+
+    const STORY = {
+      title: {
+        label: "Title", actors: field,
+        lines: [["", "<h1>The Boy Who Cried Wolf</h1><em>A Different Perspective</em><br>An interactive story about honesty, trust and community responsibility. Tap <b>Next</b> to begin."]],
+        next: "intro"
+      },
+      intro: {
+        label: "Scene 1 · The Boy's Choice", actors: field,
+        lines: [
+          ["Narrator", "Once upon a time, in a quiet village among the green hills, a young shepherd boy watched over the village sheep."],
+          ["Narrator", "Day after day he sat alone on the hillside. The villagers were busy, and nobody came to talk to him."],
+          ["Boy", "Same hills, same clouds, same sheep... Does anyone even remember I'm up here?"]
+        ],
+        choices: [
+          ["A. Shout \"Wolf!\" as a joke", "joke", "lie"],
+          ["B. Stay silent and put up with the boredom", "silent", "silent"],
+          ["C. Honestly tell the villagers he feels lonely", "honest", "honest"]
+        ]
+      },
+      joke: {
+        label: "Scene 1 · The Joke", actors: [["boy", 30, 13], ["villager", 60, 13], ["villager", 76, 12, "flip"], ["sheep", 90, 9]],
+        lines: [
+          ["Boy", "WOLF! WOLF! A wolf is attacking the sheep!"],
+          ["Narrator", "The villagers dropped their tools and ran up the hill, out of breath."],
+          ["Villager", "Where is it? Where's the wolf?"],
+          ["Boy", "Ha ha! There's no wolf! You should see your faces!"],
+          ["Narrator", "No one was hurt. But the villagers walked home angry and confused."]
+        ],
+        next: "council"
+      },
+      silent: {
+        label: "Scene 1 · Silence", actors: field,
+        lines: [
+          ["Narrator", "The boy said nothing. He carved little sticks and counted clouds, but the loneliness grew heavier every day."],
+          ["Boy", "Maybe it doesn't matter. Nobody would listen anyway."],
+          ["Narrator", "One evening he looked so tired that a villager noticed him at the well and told the others."]
+        ],
+        next: "council"
+      },
+      honest: {
+        label: "Scene 1 · An Honest Word", actors: village,
+        lines: [
+          ["Boy", "Excuse me... I don't want to bother anyone. But it gets very lonely on the hill. Sometimes I'm scared nobody would hear me if I needed help."],
+          ["Villager", "Thank you for telling us the truth. That took courage."],
+          ["Narrator", "The villagers gathered at the well to talk about what they had heard."]
+        ],
+        next: "council"
+      },
+      council: {
+        label: "Scene 2 · The Villagers' Response", actors: [["boy", 20, 12], ["villager", 45, 13, "flip"], ["villager", 62, 12], ["villager", 80, 13, "flip"]],
+        lines: "council",
+        choices: [
+          ["Punish the boy and stop trusting him", "punish", "punish"],
+          ["Ask him why, and offer personal support", "support", "support"],
+          ["Create a shared safety rule: a warning bell + two villagers verify emergencies", "rule", "rule"]
+        ]
+      },
+      punish: {
+        label: "Scene 2 · Punishment", actors: [["boy", 25, 12, "sad"], ["villager", 60, 13, "flip"], ["villager", 76, 12]],
+        lines: [
+          ["Villager", "You've wasted our time. From now on, we won't believe a word you say."],
+          ["Narrator", "The boy was sent back to the hill alone. Nobody asked how he felt, and nobody visited."],
+          ["Boy", "Then I really am on my own."]
+        ],
+        next: "wolf"
+      },
+      support: {
+        label: "Scene 2 · Support", actors: [["boy", 35, 12], ["villager", 55, 13, "flip"]],
+        lines: [
+          ["Villager", "Tell me why. What's really going on up there?"],
+          ["Boy", "I'm lonely. The days are long and I feel invisible."],
+          ["Villager", "Then I'll bring my bread up to the hill at noon. You won't be invisible to me."],
+          ["Narrator", "One villager, Martha, began visiting every day. The others stayed busy."]
+        ],
+        next: "wolf"
+      },
+      rule: {
+        label: "Scene 2 · A Shared Rule", actors: [["boy", 22, 12], ["bell", 42, 12], ["villager", 62, 13, "flip"], ["villager", 80, 12]],
+        lines: [
+          ["Villager", "Let's not just blame one child. Safety belongs to all of us."],
+          ["Narrator", "The village hung a warning bell on the hill. Anyone who rings it gets help, and two villagers always go first to check the danger."],
+          ["Villager", "And we'll take turns keeping the shepherd company."],
+          ["Boy", "I promise to ring it only when it's real."]
+        ],
+        next: "wolf"
+      },
+      wolf: {
+        label: "Scene 3 · The Wolves", bg: "night", actors: [["boy", 22, 12], ["sheep", 42, 10], ["sheep", 52, 10], ["wolf", 63, 25, "enter"], ["wolfTwo", 81, 19], ["wolfThree", 94, 18]],
+        sfx: "wolf",
+        lines: [
+          ["Narrator", "Weeks later, at dusk, shadows slipped out of the forest. This time, a pack of real wolves had found the flock."],
+          ["Boy", "No... they're real! WOLVES! Please, somebody help!"]
+        ],
+        next: "ending"
+      },
+      end1: {
+        label: "Ending 1 · Loss of Trust", bg: "night", actors: [["boy", 33, 12, "sad"], ["wolf", 61, 27], ["wolfTwo", 80, 19], ["wolfThree", 93, 18]], ending: true,
+        lines: [
+          ["Narrator", "Down in the village, people heard the shouting... and shook their heads."],
+          ["Villager", "It's that boy again. We won't fall for it twice."],
+          ["Narrator", "No one came. The wolves scattered the flock, and the sheep were lost."],
+          ["Narrator", "<em>Trust, once broken and never repaired, left the whole village poorer.</em>"]
+        ],
+        next: "reflect"
+      },
+      end2: {
+        label: "Ending 2 · Individual Understanding", bg: "night", actors: [["boy", 28, 12], ["villager", 45, 13], ["sheep", 58, 10], ["wolf", 70, 24], ["wolfTwo", 85, 19], ["wolfThree", 95, 17]], ending: true,
+        lines: [
+          ["Narrator", "Martha heard the boy's voice. Because she knew him, she believed him and ran up with a torch."],
+          ["Villager", "Wave your crook! Together, make noise!"],
+          ["Narrator", "The wolves fled into the trees. The sheep were saved."],
+          ["Boy", "Martha... I'm sorry for the trouble I caused before. Thank you for believing me."],
+          ["Narrator", "<em>One caring person made the difference, but the rest of the village was still not ready.</em>"]
+        ],
+        next: "reflect"
+      },
+      end3: {
+        label: "Ending 3 · Collective Responsibility", bg: "night", actors: [["bell", 16, 11, "ring"], ["boy", 28, 12], ["villager", 44, 13], ["villager", 57, 12], ["sheep", 68, 10], ["wolf", 76, 23], ["wolfTwo", 88, 18], ["wolfThree", 96, 16]], ending: true,
+        sfx: "bell",
+        lines: [
+          ["Narrator", "The boy rang the warning bell. Two villagers rushed up first, saw the wolves, and called everyone."],
+          ["Villager", "It's real! Bring torches, everyone!"],
+          ["Narrator", "The whole village came together. The wolves ran away, and every sheep was saved."],
+          ["Boy", "Thank you all. I'll never cry wolf falsely. This bell belongs to everyone."],
+          ["Narrator", "<em>When trust is built into the community, everyone is safer.</em>"]
+        ],
+        next: "reflect"
+      },
+      reflect: {
+        label: "Final Reflection", actors: [["boy", 30, 12], ["villager", 50, 12, "flip"], ["sheep", 70, 10]],
+        lines: "reflect", final: true
+      }
+    };
+
+    const REFLECTION = `<h1>“If the joke had harmed no one, was the lie still wrong?”</h1>
+    <div class="box"><b>Deontology (Kant):</b> Lying is wrong in itself, whatever the outcome. A harmless joke still treats people only as a means to an end and breaks the duty to be honest.</div>
+    <div class="box"><b>Utilitarianism:</b> Judge actions by their results. A harmless lie may seem fine, but it wears down trust, and that can cost the whole flock later.</div>
+    <div class="box"><b>Communitarianism:</b> Honesty and safety are shared goods. The village also has a duty to include the lonely boy and to build fair systems such as the bell and the two people who verify emergencies.</div>
+    <em>Which ending did you reach, and which perspective explains it best? Tap Restart to try other choices.</em>`;
+
+    // ===== BUILT-IN SVG ILLUSTRATIONS =====
+    const SVG_SPRITES = {
+      boy: `<svg viewBox="0 0 120 180" xmlns="http://www.w3.org/2000/svg">
+        <!-- Shepherd Crook -->
+        <path d="M92,175 L92,45 Q92,25 78,25 Q66,25 66,38" fill="none" stroke="#7c5230" stroke-width="5" stroke-linecap="round"/>
+        <!-- Legs -->
+        <rect x="44" y="132" width="11" height="36" rx="5" fill="#5c4632"/>
+        <rect x="63" y="132" width="11" height="36" rx="5" fill="#5c4632"/>
+        <ellipse cx="48" cy="170" rx="9" ry="5" fill="#3a2a1d"/>
+        <ellipse cx="69" cy="170" rx="9" ry="5" fill="#3a2a1d"/>
+        <!-- Tunic -->
+        <path d="M36,82 L82,82 L88,136 L30,136 Z" fill="#d97b43" stroke="#5a3a22" stroke-width="2.5" stroke-linejoin="round"/>
+        <rect x="33" y="114" width="52" height="7" fill="#6b4423"/>
+        <!-- Arms -->
+        <path d="M36,88 L22,116" stroke="#f5cfa8" stroke-width="9" stroke-linecap="round"/>
+        <path d="M82,88 L92,108" stroke="#f5cfa8" stroke-width="9" stroke-linecap="round"/>
+        <!-- Head -->
+        <circle cx="59" cy="56" r="24" fill="#f7d5b2" stroke="#5a3a22" stroke-width="2.5"/>
+        <!-- Hair -->
+        <path d="M34,54 Q34,26 60,26 Q85,26 84,54 Q76,40 60,42 Q44,40 34,54 Z" fill="#6b4423"/>
+        <!-- Face -->
+        <circle cx="51" cy="56" r="2.6" fill="#3a2a1d"/>
+        <circle cx="67" cy="56" r="2.6" fill="#3a2a1d"/>
+        <path d="M54,66 Q59,70 64,66" fill="none" stroke="#8a4b38" stroke-width="2.2" stroke-linecap="round"/>
+      </svg>`,
+
+      villager: `<svg viewBox="0 0 120 185" xmlns="http://www.w3.org/2000/svg">
+        <!-- Skirt / Trousers -->
+        <path d="M34,120 L86,120 L92,172 L28,172 Z" fill="#4f6d7a" stroke="#2f424a" stroke-width="2.5"/>
+        <ellipse cx="46" cy="175" rx="10" ry="5" fill="#3a2a1d"/>
+        <ellipse cx="74" cy="175" rx="10" ry="5" fill="#3a2a1d"/>
+        <!-- Dress / Vest -->
+        <path d="M36,78 L84,78 L88,124 L32,124 Z" fill="#b85d56" stroke="#4a2a22" stroke-width="2.5"/>
+        <path d="M44,120 L76,120 L79,165 L41,165 Z" fill="#f5eedc" opacity="0.9"/>
+        <!-- Arms -->
+        <path d="M36,84 L22,114" stroke="#f2c6a0" stroke-width="9" stroke-linecap="round"/>
+        <path d="M84,84 L96,114" stroke="#f2c6a0" stroke-width="9" stroke-linecap="round"/>
+        <!-- Head -->
+        <circle cx="60" cy="52" r="23" fill="#f5cba7" stroke="#4a2a22" stroke-width="2.5"/>
+        <!-- Hair Bun & Kerchief -->
+        <circle cx="60" cy="24" r="11" fill="#594132"/>
+        <path d="M36,50 Q38,26 60,26 Q82,26 84,50 Q72,38 60,38 Q48,38 36,50 Z" fill="#594132"/>
+        <path d="M37,43 Q60,32 83,43" fill="none" stroke="#e8c568" stroke-width="5"/>
+        <!-- Face -->
+        <circle cx="52" cy="52" r="2.5" fill="#3a2a1d"/>
+        <circle cx="68" cy="52" r="2.5" fill="#3a2a1d"/>
+        <path d="M54,62 Q60,66 66,62" fill="none" stroke="#7a3e32" stroke-width="2.2" stroke-linecap="round"/>
+      </svg>`,
+
+      sheep: `<svg viewBox="0 0 130 105" xmlns="http://www.w3.org/2000/svg">
+        <!-- Legs -->
+        <rect x="40" y="72" width="7" height="24" rx="3" fill="#3d352e"/>
+        <rect x="54" y="74" width="7" height="24" rx="3" fill="#3d352e"/>
+        <rect x="78" y="72" width="7" height="24" rx="3" fill="#3d352e"/>
+        <rect x="92" y="74" width="7" height="24" rx="3" fill="#3d352e"/>
+        <!-- Fluffy Wool Body -->
+        <g fill="#fcfaf2" stroke="#cfc5b0" stroke-width="2.5">
+          <circle cx="52" cy="52" r="22"/>
+          <circle cx="74" cy="46" r="24"/>
+          <circle cx="94" cy="54" r="20"/>
+          <circle cx="64" cy="64" r="20"/>
+          <circle cx="85" cy="64" r="19"/>
+        </g>
+        <!-- Head -->
+        <ellipse cx="30" cy="48" rx="15" ry="12" fill="#4a4036"/>
+        <ellipse cx="38" cy="39" rx="7" ry="4" transform="rotate(-25 38 39)" fill="#4a4036"/>
+        <circle cx="25" cy="46" r="2.2" fill="#ffffff"/>
+        <circle cx="33" cy="36" r="8" fill="#fcfaf2"/>
+      </svg>`,
+
+      wolf: `<svg viewBox="0 0 210 140" xmlns="http://www.w3.org/2000/svg">
+        <!-- Tail -->
+        <path d="M168,78 Q198,64 202,88 Q186,98 166,90 Z" fill="#4a4e59"/>
+        <!-- Legs -->
+        <path d="M62,96 L52,132" stroke="#3a3d45" stroke-width="9" stroke-linecap="round"/>
+        <path d="M84,98 L80,134" stroke="#4a4e59" stroke-width="9" stroke-linecap="round"/>
+        <path d="M138,96 L132,134" stroke="#3a3d45" stroke-width="9" stroke-linecap="round"/>
+        <path d="M158,96 L166,132" stroke="#4a4e59" stroke-width="9" stroke-linecap="round"/>
+        <!-- Body -->
+        <path d="M54,62 Q105,46 168,68 Q174,94 148,100 L66,100 Q48,92 54,62 Z" fill="#545863" stroke="#2d3038" stroke-width="2.5"/>
+        <!-- Scruffy Fur -->
+        <path d="M52,58 L36,48 L46,66 L32,74 L48,84" fill="#434752"/>
+        <!-- Head & Snout -->
+        <polygon points="34,36 44,14 54,36" fill="#434752" stroke="#2d3038" stroke-width="2"/>
+        <polygon points="52,36 62,16 68,38" fill="#545863" stroke="#2d3038" stroke-width="2"/>
+        <path d="M32,42 Q52,30 68,46 L62,72 L12,68 L10,56 Z" fill="#545863" stroke="#2d3038" stroke-width="2.5"/>
+        <!-- Glowing Fierce Eye & Fangs -->
+        <polygon points="36,48 46,45 43,53" fill="#ffcf48"/>
+        <circle cx="11" cy="58" r="4" fill="#1e2024"/>
+        <polygon points="18,68 21,75 24,68" fill="#ffffff"/>
+        <polygon points="27,68 30,74 33,68" fill="#ffffff"/>
+      </svg>`,
+
+      wolfTwo: `<svg viewBox="0 0 190 130" xmlns="http://www.w3.org/2000/svg">
+        <path d="M152,72 Q180,60 182,82 Q168,90 150,84 Z" fill="#3e424c"/>
+        <path d="M56,90 L48,124" stroke="#2e3138" stroke-width="8" stroke-linecap="round"/>
+        <path d="M76,92 L74,125" stroke="#3e424c" stroke-width="8" stroke-linecap="round"/>
+        <path d="M126,90 L122,125" stroke="#2e3138" stroke-width="8" stroke-linecap="round"/>
+        <path d="M144,90 L152,124" stroke="#3e424c" stroke-width="8" stroke-linecap="round"/>
+        <path d="M48,58 Q96,44 152,64 Q158,88 134,94 L60,94 Q44,86 48,58 Z" fill="#474b57" stroke="#262930" stroke-width="2.5"/>
+        <polygon points="32,34 40,14 50,34" fill="#3e424c"/>
+        <polygon points="48,34 56,16 62,36" fill="#474b57"/>
+        <path d="M30,40 Q48,28 62,44 L56,66 L12,62 L10,52 Z" fill="#474b57" stroke="#262930" stroke-width="2.5"/>
+        <polygon points="34,46 43,43 40,50" fill="#ffcf48"/>
+        <circle cx="11" cy="54" r="3.5" fill="#1a1c20"/>
+      </svg>`,
+
+      wolfThree: `<svg viewBox="0 0 180 125" xmlns="http://www.w3.org/2000/svg">
+        <path d="M142,68 Q168,58 170,78 Q156,86 140,80 Z" fill="#363942"/>
+        <path d="M52,86 L45,118" stroke="#282a30" stroke-width="7.5" stroke-linecap="round"/>
+        <path d="M72,88 L70,119" stroke="#363942" stroke-width="7.5" stroke-linecap="round"/>
+        <path d="M118,86 L114,119" stroke="#282a30" stroke-width="7.5" stroke-linecap="round"/>
+        <path d="M135,86 L142,118" stroke="#363942" stroke-width="7.5" stroke-linecap="round"/>
+        <path d="M46,55 Q90,42 142,60 Q148,84 126,90 L56,90 Q42,82 46,55 Z" fill="#3d414d" stroke="#22242b" stroke-width="2.5"/>
+        <polygon points="30,32 38,14 48,32" fill="#363942"/>
+        <polygon points="46,32 54,16 60,34" fill="#3d414d"/>
+        <path d="M28,38 Q45,26 58,42 L52,62 L12,58 L10,49 Z" fill="#3d414d" stroke="#22242b" stroke-width="2.5"/>
+        <polygon points="32,44 40,41 38,48" fill="#ffcf48"/>
+        <circle cx="11" cy="51" r="3.2" fill="#18191c"/>
+      </svg>`,
+
+      bell: `<svg viewBox="0 0 110 155" xmlns="http://www.w3.org/2000/svg">
+        <!-- Wooden Post & Crossbeam -->
+        <rect x="49" y="18" width="12" height="132" rx="3" fill="#7c5230" stroke="#4a301b" stroke-width="2"/>
+        <rect x="24" y="24" width="62" height="10" rx="3" fill="#8f6039" stroke="#4a301b" stroke-width="2"/>
+        <!-- Hanging Golden Bell -->
+        <circle cx="55" cy="40" r="5" fill="#b8862d"/>
+        <path d="M36,78 Q38,44 55,44 Q72,44 74,78 L82,88 L28,88 Z" fill="#f2c14e" stroke="#8a6218" stroke-width="2.5" stroke-linejoin="round"/>
+        <circle cx="55" cy="91" r="6" fill="#b8862d"/>
+      </svg>`
+    };
+
+    // ===== SYNTHESIZED AUDIO (WEB AUDIO API) =====
+    let audioCtx = null;
+    let musicInterval = null;
+    let musicOn = true;
+    let sfxOn = true;
+    let voiceOn = true;
+    let audioUnlocked = false;
+
+    function initAudioContext() {
+      if (!audioCtx) {
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        if (AudioContext) audioCtx = new AudioContext();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+    }
+
+    function startPastoralMusic() {
+      if (musicInterval || !musicOn) return;
+      initAudioContext();
+      if (!audioCtx) return;
+
+      const notes = [261.63, 329.63, 392.00, 329.63, 293.66, 349.23, 440.00, 392.00];
+      let step = 0;
+
+      const playStep = () => {
+        if (!musicOn || !audioCtx || audioCtx.state !== 'running') return;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.value = notes[step % notes.length];
+
+        const now = audioCtx.currentTime;
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.exponentialRampToValueAtTime(0.035, now + 0.12);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 1.1);
+
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + 1.15);
+        step++;
+      };
+
+      playStep();
+      musicInterval = setInterval(playStep, 1200);
+    }
+
+    function stopPastoralMusic() {
+      if (musicInterval) {
+        clearInterval(musicInterval);
+        musicInterval = null;
+      }
+    }
+
+    function playSfx(name) {
+      if (!sfxOn) return;
+      initAudioContext();
+      if (!audioCtx) return;
+      const now = audioCtx.currentTime;
+
+      if (name === 'bell') {
+        [880, 1318.5, 1760].forEach((freq, idx) => {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(freq, now);
+          gain.gain.setValueAtTime(0.12 / (idx + 1), now);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + 1.6);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(now);
+          osc.stop(now + 1.65);
+        });
+      } else if (name === 'wolf') {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(190, now);
+        osc.frequency.exponentialRampToValueAtTime(360, now + 0.45);
+        osc.frequency.exponentialRampToValueAtTime(220, now + 1.4);
+
+        const filter = audioCtx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.value = 650;
+
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(0.09, now + 0.35);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 1.5);
+
+        osc.connect(filter);
+        filter.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + 1.55);
+      }
+    }
+
+    // ===== GAME STATE & RENDERING =====
+    let path = [{ node: 'title', line: 0 }];
+    let flags = { opening: null, response: null };
+
+    const $ = (id) => document.getElementById(id);
+
+    function current() {
+      return path[path.length - 1];
+    }
+
+    function getLines(id) {
+      const node = STORY[id];
+      if (node.lines === 'council') {
+        const intro = {
+          lie: ["Villager", "That boy lied to us! A false alarm could cost us dearly one day."],
+          silent: ["Villager", "The shepherd boy seems so unhappy. He never says a word."],
+          honest: ["Villager", "The boy was brave to tell us he feels alone. What should we do?"]
+        }[flags.opening];
+        return [
+          ["Narrator", "That evening, the villagers met beside the well."],
+          intro,
+          ["Narrator", "<b>You decide:</b> how should the village respond?"]
+        ];
+      }
+      if (node.lines === 'reflect') {
+        return [["", REFLECTION]];
+      }
+      return node.lines;
+    }
+
+    function resolveNext(node) {
+      if (node.next !== 'ending') return node.next;
+      if (flags.response === 'rule') return 'end3';
+      if (flags.response === 'support') return 'end2';
+      return 'end1';
+    }
+
+    function renderActors(node) {
+      const layer = $('actors');
+      layer.innerHTML = '';
+      $('bg').classList.toggle('night', node.bg === 'night');
+      node.actors.forEach(([kind, left, width, cls], i) => {
+        const el = document.createElement('div');
+        el.className = 'actor ' + (cls || '');
+        el.style.width = width + '%';
+        el.style.left = (cls === 'enter' ? 115 : left) + '%';
+        el.innerHTML = SVG_SPRITES[kind] || '';
+        const svgEl = el.querySelector('svg');
+        if (svgEl) svgEl.style.animationDelay = (i * 0.3) + 's';
+        layer.appendChild(el);
+        if (cls === 'enter') {
+          setTimeout(() => { el.style.left = left + '%'; }, 100);
+        }
+      });
+    }
+
+    function narrate(speaker, html) {
+      if (!('speechSynthesis' in window)) return;
+      window.speechSynthesis.cancel();
+      if (!voiceOn || !audioUnlocked) return;
+      const plain = html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+      const utter = new SpeechSynthesisUtterance(plain);
+      utter.lang = 'en-US';
+      utter.rate = 0.95;
+      utter.pitch = speaker === 'Boy' ? 1.35 : speaker === 'Villager' ? 1.1 : 0.92;
+      window.speechSynthesis.speak(utter);
+    }
+
+    function renderText() {
+      const { node: id, line } = current();
+      const node = STORY[id];
+      const lines = getLines(id);
+      const [speaker, html] = lines[line];
+      $('speaker').textContent = speaker;
+      $('text').innerHTML = html;
+      $('scene-label').textContent = node.label;
+
+      const lastLine = line === lines.length - 1;
+      const choicesBox = $('choices');
+      choicesBox.innerHTML = '';
+
+      if (lastLine && node.choices) {
+        node.choices.forEach(([label, target, flag], i) => {
+          const b = document.createElement('button');
+          b.textContent = label;
+          b.style.animationDelay = (i * 0.1) + 's';
+          b.onclick = () => choose(target, flag, id);
+          choicesBox.appendChild(b);
+        });
+      }
+
+      $('next-btn').disabled = Boolean((lastLine && node.choices) || node.final);
+      $('back-btn').disabled = path.length <= 1;
+      $('page').scrollTop = 0;
+
+      if (speaker) {
+        narrate(speaker, html);
+      }
+    }
+
+    function goToNode(id) {
+      const fade = $('fade');
+      fade.classList.add('on');
+      setTimeout(() => {
+        path.push({ node: id, line: 0 });
+        renderActors(STORY[id]);
+        renderText();
+        if (STORY[id].sfx) {
+          playSfx(STORY[id].sfx);
+        }
+        fade.classList.remove('on');
+      }, 420);
+    }
+
+    function choose(target, flag, fromId) {
+      if (fromId === 'intro') {
+        flags.opening = flag;
+      } else {
+        flags.response = flag;
+      }
+      goToNode(target);
+    }
+
+    function next() {
+      const { node: id, line } = current();
+      const node = STORY[id];
+      if (line < getLines(id).length - 1) {
+        path.push({ node: id, line: line + 1 });
+        renderText();
+        return;
+      }
+      if (node.next) {
+        goToNode(resolveNext(node));
+      }
+    }
+
+    function back() {
+      if (path.length <= 1) return;
+      const prev = path.pop();
+      const now = current();
+      if (prev.node !== now.node) {
+        if (now.node === 'intro') flags.opening = null;
+        if (now.node === 'council') flags.response = null;
+        renderActors(STORY[now.node]);
+      }
+      renderText();
+    }
+
+    function restart() {
+      path = [{ node: 'title', line: 0 }];
+      flags = { opening: null, response: null };
+      if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+      renderActors(STORY.title);
+      renderText();
+    }
+
+    function unlockAudio() {
+      if (audioUnlocked) return;
+      audioUnlocked = true;
+      initAudioContext();
+      if (musicOn) startPastoralMusic();
+    }
+
+    function toggle(btn, label, getter, setter) {
+      setter(!getter());
+      btn.textContent = label + (getter() ? ' On' : ' Off');
+    }
+
+    $('next-btn').onclick = next;
+    $('back-btn').onclick = back;
+    $('restart-btn').onclick = restart;
+
+    $('music-btn').onclick = (e) => {
+      toggle(e.currentTarget, '♫', () => musicOn, (v) => { musicOn = v; });
+      if (musicOn) {
+        startPastoralMusic();
+      } else {
+        stopPastoralMusic();
+      }
+    };
+
+    $('sfx-btn').onclick = (e) => toggle(e.currentTarget, '🔔', () => sfxOn, (v) => { sfxOn = v; });
+
+    $('voice-btn').onclick = (e) => {
+      toggle(e.currentTarget, '🗣', () => voiceOn, (v) => { voiceOn = v; });
+      if (!voiceOn && 'speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+      }
+    };
+
+    window.addEventListener('pointerdown', unlockAudio, { capture: true });
+
+    renderActors(STORY.title);
+    renderText();
+  </script>
+</body>
+</html>
